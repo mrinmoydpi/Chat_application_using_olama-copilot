@@ -68,7 +68,8 @@ until curl -fsS "$CHAT_API_URL/health" >/dev/null 2>&1; do
 done
 
 "$VENV_DIR/bin/streamlit" run streamlit_app.py \
-    --server.address 127.0.0.1 \
+    # --server.address 127.0.0.1 \
+    --server.address 0.0.0.0 \
     --server.port 8501 \
     --browser.gatherUsageStats false &
 STREAMLIT_PID=$!
