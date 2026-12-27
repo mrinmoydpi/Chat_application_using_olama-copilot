@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <style>
+      body { margin: 0; color: #eeece8; background: transparent; font: 14px sans-serif; }
+      button { margin: 4px 8px 4px 0; padding: 8px 12px; border: 1px solid #45483c;
+        border-radius: 8px; color: inherit; background: #20221e; cursor: pointer; }
+      button:disabled { cursor: not-allowed; opacity: .55; }
+      #status { color: #aaa; }
+    </style>
+  </head>
+  <body>
+    <button id="dictate">Start voice input</button>
+    <button id="speak" disabled>Read latest answer aloud</button>
+    <span id="status" role="status" aria-live="polite"></span>
+    <script>
+      const recognitionType = window.SpeechRecognition || window.webkitSpeechRecognition;
+      const dictate = document.getElementById("dictate");
+      const speak = document.getElementById("speak");
+      const status = document.getElementById("status");
+      let recognition = null;
+      let answer = "";
+
+      function send(type, value) {
+        window.parent.postMessage({
+          isStreamlitMessage: true,
+          type: "streamlit:setComponentValue",
+          value: {type, ...value}
+        }, "*");
+      }
+
+      if (recognitionType) {
+        recognition = new recognitionType();
+        recognition.lang = navigator.language || "en-US";
+        recognition.continuous = false;
+        recognition.interimResults = false;
+        recognition.onstart = () => { status.textContent = "Listening…"; };
+        recognition.onerror = () => { status.textContent = "Speech recognition failed."; };
+        recognition.onend = () => {
+          if (status.textContent === "Listening…") status.textContent = "";
+        };
+        recognition.onresult = (event) => {
+          const transcript = event.results[0][0].transcript.trim();
+          status.textContent = transcript ? "Sending transcript to the chat input." : "";
+          if (transcript) send("transcript", {id: `${Date.now()}-${Math.random()}`, transcript});
+        };
+      } else {
+        dictate.disabled = true;
+        status.textContent = "Voice input is not supported by this browser.";
+      }
+
+      dictate.addEventListener("click", () => {
+        if (!recognition) return;
+        try {
+          recognition.start();
+        } catch (_error) {
+          status.textContent = "Voice input could not start; check browser permissions.";
+        }
+      });
+      speak.addEventListener("click", () => {
+        if (!answer || !window.speechSynthesis) return;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
+      });
+
+      window.addEventListener("message", (event) => {
+        if (!event.data || event.data.type !== "streamlit:render") return;
+        answer = event.data.args.answer || "";
+        speak.disabled = !answer || !window.speechSynthesis;
+      });
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:componentReady",
+        apiVersion: 1
+      }, "*");
+      window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setFrameHeight",
+        height: 58
+      }, "*");
+    </script>
+  </body>
+</html>

@@ -20,9 +20,9 @@ if [ ! -x "$VENV_DIR/bin/python" ]; then
     "$PYTHON_BIN" -m venv "$VENV_DIR"
 fi
 
-REQUIREMENTS_CHECKSUM=$(cksum < requirements.txt | awk '{ print $1 ":" $2 }')
+REQUIREMENTS_CHECKSUM=$(cksum < requirements.lock | awk '{ print $1 ":" $2 }')
 if [ ! -f "$REQUIREMENTS_MARKER" ] || [ "$(cat "$REQUIREMENTS_MARKER")" != "$REQUIREMENTS_CHECKSUM" ]; then
-    "$VENV_DIR/bin/python" -m pip install -r requirements.txt
+    "$VENV_DIR/bin/python" -m pip install -r requirements.lock
     printf '%s\n' "$REQUIREMENTS_CHECKSUM" > "$REQUIREMENTS_MARKER"
 fi
 
@@ -32,8 +32,13 @@ if ! command -v curl >/dev/null 2>&1; then
 fi
 
 export OLLAMA_BASE_URL=${OLLAMA_BASE_URL:-http://140.238.231.213:3010}
-export OLLAMA_MODEL=${OLLAMA_MODEL:-qwen3:8b}
+export OLLAMA_MODEL=${OLLAMA_MODEL:-gemma4:e2b}
+export OLLAMA_TIMEOUT=${OLLAMA_TIMEOUT:-600}
+export OLLAMA_API_TIMEOUT=${OLLAMA_API_TIMEOUT:-10}
 export CHAT_API_URL=${CHAT_API_URL:-http://127.0.0.1:8000}
+export CHAT_API_TIMEOUT=${CHAT_API_TIMEOUT:-12}
+export CHAT_STREAM_TIMEOUT=${CHAT_STREAM_TIMEOUT:-600}
+STREAMLIT_SERVER_ADDRESS=${STREAMLIT_SERVER_ADDRESS:-0.0.0.0}
 
 BACKEND_PID=
 STREAMLIT_PID=
@@ -71,8 +76,7 @@ until curl -fsS "$CHAT_API_URL/health" >/dev/null 2>&1; do
 done
 
 "$VENV_DIR/bin/streamlit" run streamlit_app.py \
-    # --server.address 127.0.0.1 \
-    --server.address 0.0.0.0 \
+    --server.address "$STREAMLIT_SERVER_ADDRESS" \
     --server.port 8501 \
     --browser.gatherUsageStats false &
 STREAMLIT_PID=$!

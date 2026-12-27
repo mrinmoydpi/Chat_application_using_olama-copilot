@@ -1,0 +1,26 @@
+services:
+  localmind:
+    build:
+      context: .
+      args:
+        APP_UID: ${LOCALMIND_UID:-1000}
+        APP_GID: ${LOCALMIND_GID:-1000}
+    ports:
+      - "${STREAMLIT_PORT:-8501}:8501"
+    environment:
+      CHAT_DATA_DIR: /app/data
+      CHAT_API_KEY: ${CHAT_API_KEY:-}
+      CHAT_PERSIST_HISTORY: ${CHAT_PERSIST_HISTORY:-true}
+      CHAT_SAVE_REASONING: ${CHAT_SAVE_REASONING:-true}
+      CHAT_API_TIMEOUT: ${CHAT_API_TIMEOUT:-12}
+      CHAT_STREAM_TIMEOUT: ${CHAT_STREAM_TIMEOUT:-600}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e2b}
+      OLLAMA_TIMEOUT: ${OLLAMA_TIMEOUT:-600}
+      OLLAMA_API_TIMEOUT: ${OLLAMA_API_TIMEOUT:-10}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:8501}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped

@@ -1,6 +1,7 @@
-fastapi
-httpx
-langchain-ollama
-langgraph
-streamlit
-uvicorn[standard]
+fastapi==0.162.5
+httpx==0.29.0
+langchain-ollama==1.1.0
+langgraph==1.2.25
+pypdf==7.4.2
+streamlit==1.65.0
+uvicorn[standard]==0.54.0

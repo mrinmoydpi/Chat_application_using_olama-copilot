@@ -1,0 +1,91 @@
+LOCALMIND - FEATURE AND IMPROVEMENT ROADMAP
+===========================================
+
+This roadmap is a menu of possible improvements, ordered roughly by priority.
+Items are proposals, not promises or committed timelines. Mark items [x] when
+they are completed.
+
+
+PHASE 1 - RELIABILITY, PRIVACY, AND DATA SAFETY
+-----------------------------------------------
+[x] Add automated API tests for conversation listing, loading, streaming,
+    missing conversations, and storage failures.
+[x] Validate and version chat-history storage and backups; import prior JSON
+    history once, and report corrupt or unsupported data clearly.
+[x] Add JSON export and restore/backup options with merge and confirmed replace.
+[x] Add confirmed deletion for one conversation and all saved history.
+[x] Document that chat history is stored on the FastAPI host in
+    data/chat_history.sqlite3, including backup and removal options.
+[x] Add controls to avoid saving reasoning traces or disable history persistence.
+[x] Add optional API-key authentication and bind FastAPI to localhost by
+    default; retain Streamlit's all-interface bind for remote testing.
+[x] Restrict CORS, cap request bodies, and return sanitized validation and
+    storage errors.
+[x] Keep prompt/response content out of application error logs.
+[x] Use versioned SQLite storage with transactional writes and WAL mode for
+    concurrent access.
+
+
+PHASE 2 - CHAT HISTORY AND EVERYDAY UX
+--------------------------------------
+[x] Rename conversations and show their last-updated time and model.
+[x] Add search across conversation titles and message contents.
+[x] Add pin/favorite, archive, and recent/oldest/title sort options.
+[x] Paginate saved conversations, showing 20 chats per page.
+[x] Use copy-enabled message blocks and distinguish user, assistant, and
+    reasoning content.
+[x] Add regenerate-response and retry-after-error actions.
+[x] Add edit-and-resend for the last user message.
+[x] Add a stop-generation control and API cancellation endpoint.
+[x] Keep failed/interrupted prompts visible and retry them without duplicating
+    saved turns.
+[x] Improve empty, loading, offline, and model-unavailable states.
+[x] Use native keyboard-operable Streamlit controls, labels, and responsive
+    layouts.
+
+
+PHASE 3 - MODEL AND PROMPT CONTROLS
+-----------------------------------
+[x] Let users select and save a preferred model per conversation.
+[x] Add controls for temperature, context length, and other Ollama options
+    supported by the selected model.
+[x] Show model size and availability, and explain when a model cannot be loaded.
+[x] Add system-prompt profiles and reusable prompt templates.
+[x] Add a model comparison mode that runs one prompt against multiple models.
+[x] Provide a configurable context-window or history-trimming strategy for
+    very long conversations.
+
+
+PHASE 4 - MULTIMODAL AND PRODUCTIVITY FEATURES
+----------------------------------------------
+[x] Support image attachments for models that accept image input.
+[x] Add file upload and document Q&A with clear limits and privacy controls.
+[x] Add chat export to Markdown, JSON, and plain text.
+[x] Add conversation sharing only as an explicit, user-controlled export;
+    do not expose private chats by default.
+[x] Add optional conversation folders, tags, and project workspaces.
+[x] Add speech-to-text input and text-to-speech output as optional features.
+[x] Add citations or source links when using retrieval/document search.
+
+
+PHASE 5 - OPERATIONS AND MAINTAINABILITY
+----------------------------------------
+[x] Add structured, privacy-safe logs and request IDs for troubleshooting.
+[x] Add readiness checks for the API, Ollama server, and selected model.
+[x] Add configurable timeouts and clearer recovery behavior for interrupted
+    streams and Ollama outages.
+[x] Add dependency version constraints and a repeatable development setup.
+[x] Add formatting, linting, and type-checking commands to the project.
+[x] Add CI to run tests and checks on every pull request.
+[x] Add optional Docker/Compose deployment with persistent storage mounted
+    outside the container.
+[x] Add a documented restore procedure and test it periodically.
+[x] Measure response latency and storage growth without recording chat content.
+
+
+SUGGESTED FIRST MILESTONE
+-------------------------
+1. Add conversation rename and visible last-updated timestamps.
+2. Add search across saved chat titles and message contents.
+3. Add pin/archive controls and a recent-chat limit or pagination.
+4. Add retry/regenerate actions and preserve failed-turn state safely.
