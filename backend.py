@@ -7,12 +7,19 @@ import httpx
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import AIMessageChunk, AnyMessage, HumanMessage, SystemMessage
+from langchain_core.messages import (
+    AIMessage,
+    AIMessageChunk,
+    AnyMessage,
+    HumanMessage,
+    SystemMessage,
+)
 from langchain_ollama import ChatOllama
-from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.config import get_stream_writer
 from langgraph.graph import START, MessagesState, StateGraph
 from pydantic import BaseModel, Field
+
+from chat_storage import list_conversations, load_conversation, save_turn
 
 
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://140.238.231.213:3010").rstrip("/")
@@ -24,7 +31,6 @@ ALLOWED_ORIGINS = [
     if origin.strip()
 ]
 
-checkpointer = InMemorySaver()
 SYSTEM_PROMPT = "You are a helpful assistant. Provide a clear, accurate final answer."
 
 
@@ -61,7 +67,7 @@ def get_chat_graph(model_name: str):
     workflow = StateGraph(MessagesState)
     workflow.add_node("respond", respond)
     workflow.add_edge(START, "respond")
-    return workflow.compile(checkpointer=checkpointer)
+    return workflow.compile()
 
 app = FastAPI(title="Localmind Chat API", version="1.0.0")
 app.add_middleware(
@@ -97,9 +103,34 @@ def content_as_text(content: object) -> str:
     return ""
 
 
+def messages_for_thread(thread_id: str) -> list[AnyMessage]:
+    conversation = load_conversation(thread_id)
+    if conversation is None:
+        return []
+    return [
+        HumanMessage(content=message["content"])
+        if message["role"] == "user"
+        else AIMessage(content=message["content"])
+        for message in conversation["messages"]
+    ]
+
+
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok", "model": OLLAMA_MODEL}
+
+
+@app.get("/conversations")
+def conversations() -> dict[str, list[dict[str, str]]]:
+    return {"conversations": list_conversations()}
+
+
+@app.get("/conversations/{thread_id}")
+def conversation(thread_id: str) -> dict[str, object]:
+    saved_conversation = load_conversation(thread_id)
+    if saved_conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return saved_conversation
 
 
 @app.get("/models")
@@ -132,8 +163,12 @@ def chat(request: ChatRequest) -> ChatResponse:
     model_name = request.model or OLLAMA_MODEL
     try:
         result = get_chat_graph(model_name).invoke(
-            {"messages": [HumanMessage(content=request.message)]},
-            config={"configurable": {"thread_id": request.thread_id}},
+            {
+                "messages": [
+                    *messages_for_thread(request.thread_id),
+                    HumanMessage(content=request.message),
+                ]
+            }
         )
         message = result["messages"][-1]
         response = content_as_text(message.content)
@@ -143,10 +178,15 @@ def chat(request: ChatRequest) -> ChatResponse:
 
     if not response:
         raise HTTPException(status_code=502, detail="Ollama returned an empty response.")
+    reasoning_text = reasoning if isinstance(reasoning, str) else ""
+    try:
+        save_turn(request.thread_id, request.message, response, reasoning_text, model_name)
+    except (OSError, RuntimeError) as error:
+        raise HTTPException(status_code=500, detail=f"Could not save chat history: {error}") from error
     return ChatResponse(
         thread_id=request.thread_id,
         response=response,
-        reasoning=reasoning if isinstance(reasoning, str) else "",
+        reasoning=reasoning_text,
         model=model_name,
     )
 
@@ -158,12 +198,25 @@ def stream_chat(request: ChatRequest) -> StreamingResponse:
     def generate_events():
         try:
             graph = get_chat_graph(model_name)
+            reasoning = ""
+            answer = ""
             for event in graph.stream(
-                {"messages": [HumanMessage(content=request.message)]},
-                config={"configurable": {"thread_id": request.thread_id}},
+                {
+                    "messages": [
+                        *messages_for_thread(request.thread_id),
+                        HumanMessage(content=request.message),
+                    ]
+                },
                 stream_mode="custom",
             ):
+                if event.get("type") == "reasoning":
+                    reasoning += event.get("content", "")
+                elif event.get("type") == "answer":
+                    answer += event.get("content", "")
                 yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+            if not answer:
+                raise RuntimeError("Ollama returned an empty response.")
+            save_turn(request.thread_id, request.message, answer, reasoning, model_name)
             yield 'data: {"type":"done"}\n\n'
         except Exception as error:
             event = {"type": "error", "message": str(error)}

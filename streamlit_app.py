@@ -40,11 +40,24 @@ if "model" not in st.session_state:
     st.session_state.model = os.getenv("OLLAMA_MODEL", "qwen3:8b")
 
 
+def start_new_chat() -> None:
+    st.session_state.thread_id = str(uuid.uuid4())
+    st.session_state.messages = []
+    st.session_state.conversation_selector = None
+
+
 def get_models() -> list[str]:
     response = httpx.get(f"{API_BASE_URL}/models", timeout=12)
     response.raise_for_status()
     payload = response.json()
     return payload["models"]
+
+
+def get_conversations() -> list[dict[str, str]]:
+    response = httpx.get(f"{API_BASE_URL}/conversations", timeout=12)
+    response.raise_for_status()
+    payload = response.json()
+    return payload["conversations"]
 
 
 def render_message(message: dict[str, str]) -> None:
@@ -59,6 +72,50 @@ with st.sidebar:
     st.markdown("## ✳ localmind")
     st.caption("Private chat, powered by your Ollama server")
     st.divider()
+
+    st.markdown("**RECENTS**")
+    try:
+        conversations = get_conversations()
+        conversation_titles = {
+            item["thread_id"]: item["title"] for item in conversations
+        }
+        thread_ids = [item["thread_id"] for item in conversations]
+        current_index = (
+            thread_ids.index(st.session_state.thread_id) + 1
+            if st.session_state.thread_id in thread_ids
+            else 0
+        )
+        selected_thread_id = st.selectbox(
+            "Open a saved chat",
+            [None, *thread_ids],
+            index=current_index,
+            format_func=lambda thread_id: (
+                "Choose a conversation" if thread_id is None else conversation_titles[thread_id]
+            ),
+            key="conversation_selector",
+        )
+        if selected_thread_id and selected_thread_id != st.session_state.thread_id:
+            response = httpx.get(
+                f"{API_BASE_URL}/conversations/{selected_thread_id}",
+                timeout=12,
+            )
+            response.raise_for_status()
+            saved_conversation = response.json()
+            st.session_state.thread_id = saved_conversation["thread_id"]
+            st.session_state.messages = saved_conversation["messages"]
+            st.session_state.model = saved_conversation["model"]
+            st.rerun()
+    except (httpx.HTTPError, KeyError, ValueError) as error:
+        st.warning(f"Could not load saved chats: {error}")
+
+    st.button(
+        "＋  New chat",
+        use_container_width=True,
+        type="primary",
+        on_click=start_new_chat,
+    )
+
+    st.divider()
     st.markdown("**MODEL**")
     try:
         models = get_models()
@@ -70,22 +127,6 @@ with st.sidebar:
     except (httpx.HTTPError, KeyError, ValueError) as error:
         st.warning(f"Could not reach Ollama: {error}")
         st.caption("Check OLLAMA_BASE_URL in the backend environment.")
-
-    if st.button("＋  New chat", use_container_width=True, type="primary"):
-        if st.session_state.messages:
-            first_user_message = next(
-                (item["content"] for item in st.session_state.messages if item["role"] == "user"),
-                "New conversation",
-            )
-            st.session_state.conversations.insert(0, first_user_message[:42])
-        st.session_state.thread_id = str(uuid.uuid4())
-        st.session_state.messages = []
-        st.rerun()
-
-    st.divider()
-    st.markdown("**RECENTS**")
-    for title in st.session_state.conversations[:8]:
-        st.caption(f"◷  {title}")
 
     st.divider()
     st.caption(f"Connected through FastAPI · {st.session_state.model}")

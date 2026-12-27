@@ -1,4 +1,7 @@
 #!/bin/sh
+
+#./filename.sh
+
 set -eu
 
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)

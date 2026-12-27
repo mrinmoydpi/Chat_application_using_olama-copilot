@@ -28,6 +28,7 @@ You can override the defaults before running the script:
 | `OLLAMA_MODEL` | `qwen3:8b` | Default model tag |
 | `OLLAMA_TIMEOUT` | `180` | Model request timeout in seconds |
 | `ALLOWED_ORIGINS` | `http://localhost:8501` | Comma-separated browser origins allowed by FastAPI |
+| `CHAT_DATA_DIR` | `<project directory>/data` | Directory where permanent chat history is stored |
 
 For example:
 
@@ -35,7 +36,7 @@ For example:
 OLLAMA_BASE_URL=http://140.238.231.213:3010 OLLAMA_MODEL=qwen3:8b ./run.sh
 ```
 
-The Streamlit app lists models available on the configured Ollama server. Each new chat gets its own LangGraph thread; chat history is retained in Streamlit's current browser session and in the backend's in-memory checkpointer while the backend process is running. Models that support Ollama's reasoning mode (including the configured `qwen3:8b`) stream their reasoning tokens live in the expanded "Model is thinking…" status panel before the answer. When the response finishes, the panel collapses so only the answer remains visible; expand it to review the trace. The panel shows the trace provided by the model; unsupported models or server configurations may not provide one.
+The Streamlit app lists models available on the configured Ollama server. Each new chat gets its own thread, and completed conversations are stored in `data/chat_history.json` so they remain available after restarting the app. The sidebar lets you reopen saved conversations. Set `CHAT_DATA_DIR` to move the history directory. Models that support Ollama's reasoning mode (including the configured `qwen3:8b`) stream their reasoning tokens live in the expanded "Model is thinking…" status panel before the answer. When the response finishes, the panel collapses so only the answer remains visible; expand it to review the trace. The panel shows the trace provided by the model; unsupported models or server configurations may not provide one.
 
 ## Network note
 
